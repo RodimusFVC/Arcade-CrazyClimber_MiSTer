@@ -17,8 +17,8 @@ module swimmer_snd
 
     output chip_pool_pkg::z80_i_t   z80_1_i,
     input  chip_pool_pkg::z80_o_t   z80_1_o,
-    output chip_pool_pkg::aysel_i_t [1:0] aysel_i,
-    input  chip_pool_pkg::aysel_o_t [1:0] aysel_o,
+    output chip_pool_pkg::ay8910_i_t [1:0] ay_i,
+    input  chip_pool_pkg::ay8910_o_t [1:0] ay_o,
 
     output signed [15:0] audio,
 
@@ -132,34 +132,40 @@ wire ay1_bdir = io_wr & ~addr[7];
 wire ay2_bdir = io_wr &  addr[7];
 wire ay_bc1   = io_wr &  addr[0];
 
-wire [7:0] a1, b1, c1, a2, b2, c2;
+assign ay_i[0].rst    = reset;
+assign ay_i[0].ce     = cen_cpu;
+assign ay_i[0].sel    = ~au;
+assign ay_i[0].bdir   = ay1_bdir;
+assign ay_i[0].bc2    = 1'b1;
+assign ay_i[0].bc1    = ay_bc1 & ~addr[7];
+assign ay_i[0].din    = cpu_do;
+assign ay_i[0].ioa_in = 8'hFF;
+assign ay_i[0].iob_in = 8'hFF;
+assign ay_i[0].ym = 1'b0;
 
-assign aysel_i[0].ce   = cen_cpu;
-assign aysel_i[0].sel  = ~au;
-assign aysel_i[0].bdir = ay1_bdir;
-assign aysel_i[0].bc1  = ay_bc1 & ~addr[7];
-assign aysel_i[0].din  = cpu_do;
-assign a1 = aysel_o[0].a;
-assign b1 = aysel_o[0].b;
-assign c1 = aysel_o[0].c;
+assign ay_i[1].rst    = reset;
+assign ay_i[1].ce     = cen_cpu;
+assign ay_i[1].sel    = ~au;
+assign ay_i[1].bdir   = ay2_bdir;
+assign ay_i[1].bc2    = 1'b1;
+assign ay_i[1].bc1    = ay_bc1 & addr[7];
+assign ay_i[1].din    = cpu_do;
+assign ay_i[1].ioa_in = 8'hFF;
+assign ay_i[1].iob_in = 8'hFF;
+assign ay_i[1].ym = 1'b0;
 
-assign aysel_i[1].ce   = cen_cpu;
-assign aysel_i[1].sel  = ~au;
-assign aysel_i[1].bdir = ay2_bdir;
-assign aysel_i[1].bc1  = ay_bc1 & addr[7];
-assign aysel_i[1].din  = cpu_do;
-assign a2 = aysel_o[1].a;
-assign b2 = aysel_o[1].b;
-assign c2 = aysel_o[1].c;
-
-wire [10:0] sum = {3'b000, a1} + {3'b000, b1} + {3'b000, c1} + {3'b000, a2} + {3'b000, b2} + {3'b000, c2};
+// Two AYs at a quarter level each (speaker route 0.25; mix 32768 = full scale). Legacy output: mix = -12288 with every
+// channel off, so +3072 per AY brings the idle level to 0 (no step into the DC blocker)
+wire signed [17:0] ay1_mix = $signed(ay_o[0].mix);
+wire signed [17:0] ay2_mix = $signed(ay_o[1].mix);
+wire        [15:0] sum     = 16'((ay1_mix >>> 2) + (ay2_mix >>> 2) + 18'sd6144);
 
 jt49_dcrm2 #(.sw(16)) dcrm
 (
     .clk(clk),
     .cen(nmi_div[4:0] == 5'd0 && cen_2m),
     .rst(reset),
-    .din({1'b0, sum, 4'd0}),
+    .din(sum),
     .dout(audio)
 );
 

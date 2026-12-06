@@ -35,6 +35,11 @@
         <dip name="Cabinet" bits="8" ids="Cocktail,Upright"/>
     </switches>
 
+    <!-- Index 1: Config -->
+    <rom index="1">
+        <part>00 00</part>
+    </rom>
+
     <!-- Index 0: ROM -->
     <rom index="0" md5="none" zip="cclimbroper.zip|cclimber.zip">
         <part crc="f94b96e8" name="cc5-2532.cpu"/>
@@ -58,11 +63,6 @@
         <part crc="751c3325" name="cclimber.pr1"/>
         <part crc="ab1940fa" name="cclimber.pr2"/>
         <part crc="71317756" name="cclimber.pr3"/>
-    </rom>
-
-    <!-- Index 1: Config -->
-    <rom index="1">
-        <part>00 00</part>
     </rom>
 
     <!-- Index 3: Hiscore -->

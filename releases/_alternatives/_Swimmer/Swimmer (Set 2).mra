@@ -37,6 +37,11 @@
         <dip name="Difficulty" bits="14,15" ids="Easy,Hard,Harder,Hardest"/>
     </switches>
 
+    <!-- Index 1: Config -->
+    <rom index="1">
+        <part>03 40</part>
+    </rom>
+
     <!-- Index 2: ROM -->
     <rom index="2" md5="none" zip="swimmera.zip|swimmer.zip">
         <part crc="42c2b6c5" name="swa1"/>
@@ -65,11 +70,6 @@
         <part crc="8e35b97d" name="24s10.13b"/>
         <part crc="c5f24909" name="24s10.13a"/>
         <part crc="3b2deb3a" name="18s030.12c"/>
-    </rom>
-
-    <!-- Index 1: Config -->
-    <rom index="1">
-        <part>03 40</part>
     </rom>
 
     <!-- Index 3: Hiscore -->

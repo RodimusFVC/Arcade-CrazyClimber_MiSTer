@@ -34,6 +34,11 @@
         <dip name="Cabinet" bits="7" ids="Cocktail,Upright"/>
     </switches>
 
+    <!-- Index 1: Config -->
+    <rom index="1">
+        <part>01 18</part>
+    </rom>
+
     <!-- Index 0: ROM -->
     <rom index="0" md5="none" zip="ckong.zip">
         <part crc="2171cac3" name="falcon7"/>
@@ -53,11 +58,6 @@
         <part crc="751c3325" name="ck6v.bin"/>
         <part crc="ab1940fa" name="ck6u.bin"/>
         <part crc="b4e827a5" name="ck6t.bin"/>
-    </rom>
-
-    <!-- Index 1: Config -->
-    <rom index="1">
-        <part>01 18</part>
     </rom>
 
     <!-- Index 3: Hiscore -->

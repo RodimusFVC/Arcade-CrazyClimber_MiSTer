@@ -15,8 +15,8 @@ module tangramq_snd
 
     output chip_pool_pkg::z80_i_t   z80_1_i,
     input  chip_pool_pkg::z80_o_t   z80_1_o,
-    output chip_pool_pkg::aysel_i_t [1:0] aysel_i,
-    input  chip_pool_pkg::aysel_o_t [1:0] aysel_o,
+    output chip_pool_pkg::ay8910_i_t [1:0] ay_i,
+    input  chip_pool_pkg::ay8910_o_t [1:0] ay_o,
 
     output signed [15:0] audio,
 
@@ -116,25 +116,27 @@ end
 wire ay1_sel = mem_wr & snd_cs & (addr[3:1] == 3'b000);
 wire ay2_sel = mem_wr & snd_cs & (addr[3:1] == 3'b100);
 
-wire [7:0] a1, b1, c1, a2, b2, c2;
+assign ay_i[0].rst    = reset;
+assign ay_i[0].ce     = cen_4m;
+assign ay_i[0].sel    = 1'b0;
+assign ay_i[0].bdir   = ay1_sel;
+assign ay_i[0].bc2    = 1'b1;
+assign ay_i[0].bc1    = ay1_sel & ~addr[0];
+assign ay_i[0].din    = cpu_do;
+assign ay_i[0].ioa_in = 8'hFF;
+assign ay_i[0].iob_in = 8'hFF;
+assign ay_i[0].ym = 1'b0;
 
-assign aysel_i[0].ce   = cen_4m;
-assign aysel_i[0].sel  = 1'b0;
-assign aysel_i[0].bdir = ay1_sel;
-assign aysel_i[0].bc1  = ay1_sel & ~addr[0];
-assign aysel_i[0].din  = cpu_do;
-assign a1 = aysel_o[0].a;
-assign b1 = aysel_o[0].b;
-assign c1 = aysel_o[0].c;
-
-assign aysel_i[1].ce   = cen_4m;
-assign aysel_i[1].sel  = 1'b0;
-assign aysel_i[1].bdir = ay2_sel;
-assign aysel_i[1].bc1  = ay2_sel & ~addr[0];
-assign aysel_i[1].din  = cpu_do;
-assign a2 = aysel_o[1].a;
-assign b2 = aysel_o[1].b;
-assign c2 = aysel_o[1].c;
+assign ay_i[1].rst    = reset;
+assign ay_i[1].ce     = cen_4m;
+assign ay_i[1].sel    = 1'b0;
+assign ay_i[1].bdir   = ay2_sel;
+assign ay_i[1].bc2    = 1'b1;
+assign ay_i[1].bc1    = ay2_sel & ~addr[0];
+assign ay_i[1].din    = cpu_do;
+assign ay_i[1].ioa_in = 8'hFF;
+assign ay_i[1].iob_in = 8'hFF;
+assign ay_i[1].ym = 1'b0;
 
 reg [11:0] wave_freq = 12'hFFF;
 reg  [2:0] wave_nib [8];
@@ -169,8 +171,12 @@ end
 wire [3:0] wave_dac = (wave_freq == 12'hFFF) ? 4'd8 :
                       wave_pos[3] ? (4'd7 - {1'b0, wave_nib[~wave_pos[2:0]]}) : (4'd8 + {1'b0, wave_nib[wave_pos[2:0]]});
 
-wire [10:0] ay_sum = {3'b000, a1} + {3'b000, b1} + {3'b000, c1} + {3'b000, a2} + {3'b000, b2} + {3'b000, c2};
-wire [15:0] mix    = {2'b00, ay_sum, 3'b000} + (wave_dac * 16'd117);
+// Two AYs at 0.35 each (speaker route; mix 32768 = full scale), approximated as 3/8. Legacy output: mix = -12288 with
+// every channel off, so +4608 per AY brings the idle level to 0 (no step into the DC blocker)
+wire signed [17:0] ay1_mix = $signed(ay_o[0].mix);
+wire signed [17:0] ay2_mix = $signed(ay_o[1].mix);
+wire        [15:0] ay_sum  = 16'(((ay1_mix >>> 2) + (ay1_mix >>> 3)) + ((ay2_mix >>> 2) + (ay2_mix >>> 3)) + 18'sd9216);
+wire [15:0] mix    = ay_sum + (wave_dac * 16'd117);
 
 jt49_dcrm2 #(.sw(16)) dcrm
 (

@@ -36,6 +36,11 @@
         <dip name="Coin B" bits="8,10" ids="1C/1C,2C/1C,3C/1C,4C/1C,1C/2C,1C/3C,2C/3C,Free Play"/>
     </switches>
 
+    <!-- Index 1: Config -->
+    <rom index="1">
+        <part>06 90 10</part>
+    </rom>
+
     <!-- Index 6: ROM -->
     <rom index="6" md5="none" zip="yamatou.zip|yamato.zip">
         <part crc="20895096" name="2.5de"/>
@@ -56,11 +61,6 @@
         <part crc="9e6341e3" name="3.bpr"/>
         <part crc="1c97dc0b" name="4.bpr"/>
         <part crc="edd6c05f" name="5.bpr"/>
-    </rom>
-
-    <!-- Index 1: Config -->
-    <rom index="1">
-        <part>06 90 10</part>
     </rom>
 
     <remark>Yamato (US) (Sega)</remark>

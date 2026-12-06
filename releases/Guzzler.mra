@@ -37,6 +37,11 @@
         <dip name="Difficulty" bits="14,15" ids="Easy,Medium,Hard,Hardest"/>
     </switches>
 
+    <!-- Index 1: Config -->
+    <rom index="1">
+        <part>03 D0</part>
+    </rom>
+
     <!-- Index 2: ROM -->
     <rom index="2" md5="none" zip="guzzler.zip">
         <part crc="58aaa1e9" name="guzz-01.bin"/>
@@ -58,11 +63,6 @@
         <part crc="f86930c1" name="guzzler.003"/>
         <part crc="b566ea9e" name="guzzler.002"/>
         <part crc="69089495" name="guzzler.001"/>
-    </rom>
-
-    <!-- Index 1: Config -->
-    <rom index="1">
-        <part>03 D0</part>
     </rom>
 
     <!-- Index 3: Hiscore -->

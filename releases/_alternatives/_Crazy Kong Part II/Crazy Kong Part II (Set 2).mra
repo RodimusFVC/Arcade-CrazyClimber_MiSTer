@@ -34,6 +34,11 @@
         <dip name="Cabinet" bits="7" ids="Cocktail,Upright"/>
     </switches>
 
+    <!-- Index 1: Config -->
+    <rom index="1">
+        <part>01 18</part>
+    </rom>
+
     <!-- Index 0: ROM -->
     <rom index="0" md5="none" zip="ckongpt2a.zip|ckongpt2.zip">
         <part crc="b27df032" name="7.5d"/>
@@ -53,11 +58,6 @@
         <part crc="b3fc1505" name="prom.v6"/>
         <part crc="26aada9e" name="prom.u6"/>
         <part crc="676b3166" name="prom.t6"/>
-    </rom>
-
-    <!-- Index 1: Config -->
-    <rom index="1">
-        <part>01 18</part>
     </rom>
 
     <!-- Index 3: Hiscore -->

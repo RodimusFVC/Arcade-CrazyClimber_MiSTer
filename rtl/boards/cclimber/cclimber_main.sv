@@ -61,8 +61,8 @@ module cclimber_main
     input  chip_pool_pkg::z80_o_t         z80_0_o,
     output chip_pool_pkg::z80_i_t         z80_1_i,
     input  chip_pool_pkg::z80_o_t         z80_1_o,
-    output chip_pool_pkg::aysel_i_t [1:0] aysel_i,
-    input  chip_pool_pkg::aysel_o_t [1:0] aysel_o,
+    output chip_pool_pkg::ay8910_i_t [1:0] ay_i,
+    input  chip_pool_pkg::ay8910_o_t [1:0] ay_o,
     output chip_pool_pkg::tms5110_i_t     tms_i,
     input  chip_pool_pkg::tms5110_o_t     tms_o,
     output chip_pool_pkg::sega_315_5018_i_t sega_315_5018_0_i,
@@ -181,10 +181,10 @@ assign cpu_wr_n   = z80_0_o.wr_n;
 chip_pool_pkg::z80_i_t sw_z80_1_i, tq_z80_1_i, ym_z80_1_i;
 assign z80_1_i = swimmer ? sw_z80_1_i : tangramq ? tq_z80_1_i : ym_z80_1_i;
 
-chip_pool_pkg::aysel_i_t [0:0] cc_aysel_i;
-chip_pool_pkg::aysel_i_t [1:0] sw_aysel_i, tq_aysel_i, ym_aysel_i;
-assign aysel_i[0] = swimmer ? sw_aysel_i[0] : tangramq ? tq_aysel_i[0] : yamato ? ym_aysel_i[0] : cc_aysel_i[0];
-assign aysel_i[1] = swimmer ? sw_aysel_i[1] : tangramq ? tq_aysel_i[1] : ym_aysel_i[1];
+chip_pool_pkg::ay8910_i_t [0:0] cc_ay_i;
+chip_pool_pkg::ay8910_i_t [1:0] sw_ay_i, tq_ay_i, ym_ay_i;
+assign ay_i[0] = swimmer ? sw_ay_i[0] : tangramq ? tq_ay_i[0] : yamato ? ym_ay_i[0] : cc_ay_i[0];
+assign ay_i[1] = swimmer ? sw_ay_i[1] : tangramq ? tq_ay_i[1] : ym_ay_i[1];
 
 wire [12:0] sw_r0a, tq_r0a, ym_r0a;
 assign rom0_a = swimmer ? sw_r0a : tangramq ? tq_r0a : ym_r0a;
@@ -245,11 +245,13 @@ end
 
 wire [7:0] rom_src = rom_do ^ rom_xor_mask;
 
-reg  [3:0] dprom [256];
-always_ff @(posedge clk) if (dl_dprom) dprom[ioctl_addr[7:0]] <= ioctl_dout[3:0];
+// Palette / PROM / Au palette pool buses (blocks pr_4..6, sp_3; assigned with the palettes below)
+ram_pool_pkg::pram_i_t pal_i, aub_i, augr_i, trpal_i;
+ram_pool_pkg::pram_o_t pal_o;
 
+// decrypt PROM: pool block pr_4 (pal_*), port A, one clock behind dp_idx (the CPU ticks every 16 clk)
 wire [7:0] dp_idx = {1'b0, cpu_addr[0], rom_src[7], rom_src[1], rom_src[4], rom_src[6], rom_src[2], rom_src[0]};
-wire [3:0] dp     = dprom[dp_idx];
+wire [3:0] dp     = (swimmer | yamato | toprollr) ? 4'd0 : pal_o.a_q[3:0];
 wire [7:0] rom_dec = (rom_src & 8'hAA) | {1'b0, dp[2], 1'b0, dp[3], 1'b0, dp[1], 1'b0, dp[0]};
 
 wire [7:0] rom_5018;
@@ -371,14 +373,6 @@ end
 reg [7:0] bgcolor = 8'd0;
 always_ff @(posedge clk) if (ce12 && b800_we && swimmer && !au) bgcolor <= cpu_do;
 
-reg [7:0] aupal_b  [64];
-reg [7:0] aupal_gr [64];
-always_ff @(posedge clk) begin
-    if (ce12 && b800_we && au) begin
-        if (cpu_addr[0]) aupal_gr[cpu_addr[6:1]] <= cpu_do;
-        else             aupal_b[cpu_addr[6:1]]  <= cpu_do;
-    end
-end
 
 wire [9:0] cpu_addr_mod = bagmanf ? cpu_addr[9:0] : {cpu_addr[10:6], cpu_addr[4:0]};
 wire [4:0] spr_base     = bagmanf ? 5'b00000 : 5'b00010;
@@ -684,20 +678,48 @@ always_ff @(posedge clk) begin
     end
 end
 
-reg [7:0] pal    [64];
-reg [3:0] pal_lo [256];
-reg [3:0] pal_hi [256];
 reg [7:0] bspal  [32];
 
-always_ff @(posedge clk) begin
-    if (dl_pal)    pal[ioctl_addr[5:0]]    <= ioctl_dout;
-    if (dl_pal_lo) pal_lo[ioctl_addr[7:0]] <= ioctl_dout[3:0];
-    if (dl_pal_hi) pal_hi[ioctl_addr[7:0]] <= ioctl_dout[3:0];
-    if (dl_bspal)  bspal[ioctl_addr[4:0]]  <= ioctl_dout;
-end
+always_ff @(posedge clk) if (dl_bspal) bspal[ioctl_addr[4:0]] <= ioctl_dout;
 
-reg [7:0] pal_tr [160];
-always_ff @(posedge clk) if (dl_tr_pal && ioctl_addr[7:0] < 8'hA0) pal_tr[ioctl_addr[7:0]] <= ioctl_dout;
+// Au palette RAM: pool blocks pr_5 (blue) / pr_6 (green-red). Port A = CPU write (ce12) else the playfield pen, port B =
+// big-sprite pen; both addresses are ce12 / ce_px registered, so the 1-clock block read equals the old array read.
+wire au_pal_wr = ce12 && b800_we && au;
+wire [5:0] au_pen = pf_clear_r ? 6'd0 : pixel_color_r[5:0];
+assign aub_i.a_addr  = au_pal_wr ? 16'(cpu_addr[6:1]) : 16'(au_pen);
+assign aub_i.a_d     = cpu_do;
+assign aub_i.a_we    = au_pal_wr & ~cpu_addr[0];
+assign aub_i.b_addr  = 16'(bs_pixel_color_r);
+assign aub_i.b_d     = 8'd0;
+assign aub_i.b_we    = 1'b0;
+assign augr_i.a_addr = aub_i.a_addr;
+assign augr_i.a_d    = cpu_do;
+assign augr_i.a_we   = au_pal_wr & cpu_addr[0];
+assign augr_i.b_addr = aub_i.b_addr;
+assign augr_i.b_d    = 8'd0;
+assign augr_i.b_we   = 1'b0;
+
+// Palette / decode PROMs: pool block pr_4 (1K), loaded through port A, one word per entry (4-bit PROMs use the low nibble).
+//   [9:8] = 00: decrypt PROM (CC) / pal_lo (Swimmer)   01: pal (CC, Tangram Q, Yamato) / pal_hi (Swimmer)   10: pal_b (Yamato)
+// Reads (port A idle during play): A = dprom / pal_lo / pal_b, B = pal / pal_hi; the pen is ce_px registered.
+wire dl_pp = dl_dprom | dl_pal_lo | dl_pal | dl_pal_hi | dl_ym_pal_b;
+wire [9:0] pp_wa = dl_pal        ? {4'b0100, ioctl_addr[5:0]} :
+                   dl_pal_hi     ? {2'b01,   ioctl_addr[7:0]} :
+                   dl_ym_pal_b   ? {4'b1000, ioctl_addr[5:0]} : {2'b00, ioctl_addr[7:0]};
+wire [9:0] pp_ra = yamato  ? {4'b1000, pixel_color_r[5:0]} :
+                   swimmer ? {2'b00,   pixel_color_r}      : {2'b00, dp_idx};
+wire [9:0] pp_rb = swimmer ? {2'b01,   pixel_color_r}      : {4'b0100, pixel_color_r[5:0]};
+wire [9:0] pp_a = dl_pp ? pp_wa : pp_ra;
+assign pal_i.a_addr = 16'(pp_a);
+assign pal_i.a_d    = ioctl_dout;
+assign pal_i.a_we   = dl_pp;
+assign pal_i.b_addr = 16'(pp_rb);
+assign pal_i.b_d    = 8'd0;
+assign pal_i.b_we   = 1'b0;
+assign pal_o        = pr_o[4];
+
+// Top Roller palette (160 entries): pool block sp_3 (the sound board RAM, unused on Top Roller), port A.
+wire tr_pal_wr = dl_tr_pal && ioctl_addr[7:0] < 8'hA0;
 
 wire [5:0] tr_spr_pen, tr_bg_pen;
 wire       tr_spr_on, tr_clip;
@@ -745,30 +767,33 @@ always_comb begin
     if (!pf_clear_r) tr_pen = {2'b00, pixel_color_r[5:0]};
 end
 
-reg [7:0] do_tr = 8'd0;
-always_ff @(posedge clk) if (ce12) do_tr <= pal_tr[tr_pen];
+assign trpal_i.a_addr = tr_pal_wr ? 16'(ioctl_addr[7:0]) : 16'(tr_pen);
+assign trpal_i.a_d    = ioctl_dout;
+assign trpal_i.a_we   = tr_pal_wr;
+assign trpal_i.b_addr = 16'd0;
+assign trpal_i.b_d    = 8'd0;
+assign trpal_i.b_we   = 1'b0;
 
-reg [3:0] pal_b [64];
-always_ff @(posedge clk) if (dl_ym_pal_b) pal_b[ioctl_addr[5:0]] <= ioctl_dout[3:0];
+reg [7:0] do_tr = 8'd0;
+always_ff @(posedge clk) if (ce12) do_tr <= sp_o[3].a_q;
+
 reg [3:0] do_pal_b = 4'd0;
-always_ff @(posedge clk) if (ce12) do_pal_b <= pal_b[pixel_color_r[5:0]];
+always_ff @(posedge clk) if (ce12) do_pal_b <= pal_o.a_q[3:0];
 
 reg [7:0] do_palette = 8'd0, do_bs_palette = 8'd0;
 reg [3:0] do_pal_lo = 4'd0, do_pal_hi = 4'd0;
 reg [7:0] do_au_b = 8'd0, do_au_gr = 8'd0, do_aubs_b = 8'd0, do_aubs_gr = 8'd0;
 
-wire [5:0] au_pen = pf_clear_r ? 6'd0 : pixel_color_r[5:0];
-
 always_ff @(posedge clk) begin
     if (ce12) begin
-        do_palette    <= pal[pixel_color_r[5:0]];
-        do_pal_lo     <= pal_lo[pixel_color_r];
-        do_pal_hi     <= pal_hi[pixel_color_r];
+        do_palette    <= pal_o.b_q;
+        do_pal_lo     <= pal_o.a_q[3:0];
+        do_pal_hi     <= pal_o.b_q[3:0];
         do_bs_palette <= bspal[bs_pixel_color_r[4:0]];
-        do_au_b       <= aupal_b[au_pen];
-        do_au_gr      <= aupal_gr[au_pen];
-        do_aubs_b     <= aupal_b[bs_pixel_color_r];
-        do_aubs_gr    <= aupal_gr[bs_pixel_color_r];
+        do_au_b       <= pr_o[5].a_q;
+        do_au_gr      <= pr_o[6].a_q;
+        do_aubs_b     <= pr_o[5].b_q;
+        do_aubs_gr    <= pr_o[6].b_q;
     end
 end
 
@@ -894,8 +919,8 @@ cclimber_snd snd
     .smp_a(smp_a),
     .smp_q(smp_q),
 
-    .aysel_i(cc_aysel_i),
-    .aysel_o(aysel_o[0:0]),
+    .ay_i(cc_ay_i),
+    .ay_o(ay_o[0:0]),
 
     .audio(cc_audio)
 );
@@ -921,8 +946,8 @@ swimmer_snd snd_sw
 
     .z80_1_i(sw_z80_1_i),
     .z80_1_o(z80_1_o),
-    .aysel_i(sw_aysel_i),
-    .aysel_o(aysel_o),
+    .ay_i(sw_ay_i),
+    .ay_o(ay_o),
     .pr_i(sw_sp_i),
     .pr_o(sp_o[3]),
 
@@ -947,8 +972,8 @@ tangramq_snd snd_tq
 
     .z80_1_i(tq_z80_1_i),
     .z80_1_o(z80_1_o),
-    .aysel_i(tq_aysel_i),
-    .aysel_o(aysel_o),
+    .ay_i(tq_ay_i),
+    .ay_o(ay_o),
     .pr_i(tq_sp_i),
     .pr_o(sp_o[3]),
 
@@ -975,8 +1000,8 @@ yamato_snd snd_ym
 
     .z80_1_i(ym_z80_1_i),
     .z80_1_o(z80_1_o),
-    .aysel_i(ym_aysel_i),
-    .aysel_o(aysel_o),
+    .ay_i(ym_ay_i),
+    .ay_o(ay_o),
     .pr_i(ym_sp_i),
     .pr_o(sp_o[3]),
 
@@ -1039,7 +1064,9 @@ wire signed [15:0] bg_audio = (bg_sum > 17'sd32767) ? 16'sd32767 : (bg_sum < -17
 
 assign audio = swimmer ? sw_audio : tangramq ? tq_audio : yamato ? ym_audio : bagmanf ? bg_audio : cc_audio;
 
-assign pr_i = {trv_pr_i, tram_i, ram8_i, ram6_i};
-assign sp_i = {swimmer ? sw_sp_i : tangramq ? tq_sp_i : ym_sp_i, bsr_i, sline_i, colr_i};
+// pr_4..6 are Top Roller's bg RAMs / line buffer; on every other variant they hold the palette PROMs / Au palette RAM
+assign pr_i = {toprollr ? trv_pr_i[3] : augr_i, toprollr ? trv_pr_i[2] : aub_i, toprollr ? trv_pr_i[1] : pal_i,
+               trv_pr_i[0], tram_i, ram8_i, ram6_i};
+assign sp_i = {toprollr ? trpal_i : swimmer ? sw_sp_i : tangramq ? tq_sp_i : ym_sp_i, bsr_i, sline_i, colr_i};
 
 endmodule

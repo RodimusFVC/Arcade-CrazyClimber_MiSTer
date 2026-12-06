@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Generate MRAs for the Crazy Climber core straight from MAME cclimber.cpp.
 
-Region placement matches rtl/ram_rom/rom_loader.sv; images are copied as dumped
+Region placement matches rtl/dispatcher/rom_loader.sv; images are copied as dumped
 (any decryption/XOR happens in the core).
 
 Release layout: a parent set (MAME parent 0) goes to <releases>/<Title>.mra with the
@@ -461,14 +461,14 @@ def mra(g, games, segs):
 {dip_lines}
     </switches>
 
-    <!-- Index {rom_index}: {index0} -->
-    <rom index="{rom_index}" md5="none" zip="{zipname}">
-{chr(10).join(lines)}
-    </rom>
-
     <!-- Index 1: control layout, board flags (see Arcade-CrazyClimber.sv) -->
     <rom index="1">
         <part>{layout:02X} {flags:02X}{variant}</part>
+    </rom>
+
+    <!-- Index {rom_index}: {index0} -->
+    <rom index="{rom_index}" md5="none" zip="{zipname}">
+{chr(10).join(lines)}
     </rom>
 {hiscore_xml(g)}
     <remark>{remark(g)}</remark>

@@ -21,8 +21,8 @@ module cclimber_snd
     output       [12:0] smp_a,
     input         [7:0] smp_q,
 
-    output chip_pool_pkg::aysel_i_t [0:0] aysel_i,
-    input  chip_pool_pkg::aysel_o_t [0:0] aysel_o,
+    output chip_pool_pkg::ay8910_i_t [0:0] ay_i,
+    input  chip_pool_pkg::ay8910_o_t [0:0] ay_o,
 
     output signed [15:0] audio
 );
@@ -51,20 +51,21 @@ end
 wire cen_ay  = toprollr ? tr_cen : cen_ay_cc;
 wire cen_smp = toprollr ? (tr_cen && tr_div == 2'd0) : cen_smp_cc;
 
-wire [7:0] ay_a, ay_b, ay_c;
 wire [7:0] start_addr, loop_addr;
 
-assign aysel_i[0].ce   = cen_ay;
-assign aysel_i[0].sel  = 1'b1;
-assign aysel_i[0].bdir = ay_bdir;
-assign aysel_i[0].bc1  = ay_bc1;
-assign aysel_i[0].din  = ay_din;
-assign ay_dout    = reset ? 8'h00 : aysel_o[0].dout;
-assign ay_a       = aysel_o[0].a;
-assign ay_b       = aysel_o[0].b;
-assign ay_c       = aysel_o[0].c;
-assign start_addr = aysel_o[0].ioa_out;
-assign loop_addr  = aysel_o[0].iob_out;
+assign ay_i[0].rst    = reset;
+assign ay_i[0].ce     = cen_ay;
+assign ay_i[0].sel    = 1'b1;
+assign ay_i[0].bdir   = ay_bdir;
+assign ay_i[0].bc2    = 1'b1;
+assign ay_i[0].bc1    = ay_bc1;
+assign ay_i[0].din    = ay_din;
+assign ay_i[0].ioa_in = 8'hFF;
+assign ay_i[0].iob_in = 8'hFF;
+assign ay_i[0].ym = 1'b0;
+assign ay_dout    = reset ? 8'h00 : ay_o[0].dout;
+assign start_addr = ay_o[0].ioa_out;
+assign loop_addr  = ay_o[0].iob_out;
 
 reg  [7:0] rate = 8'd0;
 reg  [4:0] volume = 5'd0;
@@ -116,8 +117,11 @@ wire [12:0] vol_w = ((volume[4] & vol5_en) ? {1'b0, W47K} : 13'd0) +
 reg [24:0] dac_prod = 25'd0;
 always_ff @(posedge clk) dac_prod <= nib_w * vol_w;
 
-wire [9:0]  ay_sum = {2'b00, ay_a} + {2'b00, ay_b} + {2'b00, ay_c};
-wire [15:0] mix    = {2'b00, ay_sum, 4'd0} + {1'b0, dac_prod[23:9]};
+// AY at half level (speaker route 0.5; mix 32768 = full scale). Legacy output: mix = -12288 with every channel off, so +6144
+// brings the idle level to 0 (no step into the DC blocker)
+wire signed [17:0] ay_mix = $signed(ay_o[0].mix);
+wire        [15:0] ay_u   = 16'((ay_mix >>> 1) + 18'sd6144);
+wire        [15:0] mix    = ay_u + {1'b0, dac_prod[23:9]};
 
 jt49_dcrm2 #(.sw(16)) dcrm
 (

@@ -36,6 +36,11 @@
         <dip name="Memory Test" bits="7" ids="Retry on Error,Stop on Error"/>
     </switches>
 
+    <!-- Index 1: Config -->
+    <rom index="1">
+        <part>02 02</part>
+    </rom>
+
     <!-- Index 0: ROM -->
     <rom index="0" md5="none" zip="rpatrol.zip">
         <part crc="065197f0" name="1.1h"/>
@@ -58,11 +63,6 @@
         <part crc="f9a2383b" name="mb7051.1b"/>
         <part crc="1743bd26" name="mb7051.1c"/>
         <part crc="ee03bc96" name="mb7051.1u"/>
-    </rom>
-
-    <!-- Index 1: Config -->
-    <rom index="1">
-        <part>02 02</part>
     </rom>
 
     <!-- Index 3: Hiscore -->
