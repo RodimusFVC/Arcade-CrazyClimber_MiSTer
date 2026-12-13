@@ -123,7 +123,7 @@ wire signed [17:0] ay_mix = $signed(ay_o[0].mix);
 wire        [15:0] ay_u   = 16'((ay_mix >>> 1) + 18'sd6144);
 wire        [15:0] mix    = ay_u + {1'b0, dac_prod[23:9]};
 
-jt49_dcrm2 #(.sw(16)) dcrm
+dc_block #(.DW(16), .K(10), .UNS(1)) dcrm
 (
     .clk(clk),
     .cen(cen_dc),

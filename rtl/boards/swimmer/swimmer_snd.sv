@@ -160,7 +160,7 @@ wire signed [17:0] ay1_mix = $signed(ay_o[0].mix);
 wire signed [17:0] ay2_mix = $signed(ay_o[1].mix);
 wire        [15:0] sum     = 16'((ay1_mix >>> 2) + (ay2_mix >>> 2) + 18'sd6144);
 
-jt49_dcrm2 #(.sw(16)) dcrm
+dc_block #(.DW(16), .K(10), .UNS(1)) dcrm
 (
     .clk(clk),
     .cen(nmi_div[4:0] == 5'd0 && cen_2m),

@@ -130,7 +130,7 @@ wire        [15:0] sum     = 16'((ay1_mix >>> 2) + (ay2_mix >>> 2) + 18'sd6144);
 reg [4:0] dc_div = 5'd0;
 always_ff @(posedge clk) if (cen) dc_div <= dc_div + 5'd1;
 
-jt49_dcrm2 #(.sw(16)) dcrm
+dc_block #(.DW(16), .K(10), .UNS(1)) dcrm
 (
     .clk(clk),
     .cen(cen && dc_div == 5'd0),
